@@ -1,11 +1,8 @@
 'use strict';
 
-(function() {
-    $(document).ready(function() {
-
-        $(document).on('click', 'summary.bulk-export-summary', function() {
-            this.setAttribute('aria-expanded', this.getAttribute('aria-expanded') === 'true' ? 'false' : 'true');
-        });
-
-    });
-})();
+document.addEventListener('click', function (event) {
+    const summary = event.target.closest('summary.bulk-export-summary');
+    if (summary) {
+        summary.setAttribute('aria-expanded', summary.getAttribute('aria-expanded') === 'true' ? 'false' : 'true');
+    }
+});

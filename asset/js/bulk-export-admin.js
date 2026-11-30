@@ -2,7 +2,7 @@
 
 (function() {
 
-    $(document).ready(function() {
+    $(function() {
 
         // Display the specific settings of each normalization.
 
