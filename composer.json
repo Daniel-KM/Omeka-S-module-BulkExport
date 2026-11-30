@@ -26,7 +26,8 @@
     },
     "require": {
         "openspout/openspout": "^4.25",
-        "phpoffice/phpword": "^1.2"
+        "phpoffice/phpword": "^1.2",
+        "maennchen/zipstream-php": "^3.1"
     },
     "autoload": {
         "psr-4": {

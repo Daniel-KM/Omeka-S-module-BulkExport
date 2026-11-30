@@ -6,9 +6,10 @@ use BulkExport\Exception\OutputException;
 use BulkExport\Traits\ZipEntryNameTrait;
 use Common\Stdlib\PsrMessage;
 use Doctrine\DBAL\Connection;
+use Laminas\Http\PhpEnvironment\Response as PhpResponse;
 use Laminas\Http\Response;
-use Laminas\Http\Response\Stream;
-use ZipArchive;
+use ZipStream\CompressionMethod;
+use ZipStream\ZipStream;
 
 /**
  * Zip of the files of the media of the resources.
@@ -64,24 +65,28 @@ class Zip extends AbstractFormatter
     ];
 
     /**
-     * @var string|null
+     * @var array|null
      */
-    protected $filepath;
+    protected $files;
 
     public function getContent()
     {
-        $content = parent::getContent();
-        if ($content !== null || $this->isOutput || !$this->filepath) {
-            return $content;
+        if ($this->hasError || $this->process()->hasError || $this->isOutput) {
+            return $this->hasError ? false : null;
         }
-        $content = (string) file_get_contents($this->filepath);
-        @unlink($this->filepath);
-        $this->filepath = null;
+        $stream = fopen('php://temp', 'w+b');
+        $this->writeZip($stream);
+        rewind($stream);
+        $content = stream_get_contents($stream);
+        fclose($stream);
         return $content;
     }
 
     /**
-     * Stream the zip, that may be too big to be loaded in memory.
+     * Stream the zip while it is built, so without size or time limit.
+     *
+     * The headers and the zip are sent directly, so the returned response is
+     * empty.
      */
     public function getResponse(): Response
     {
@@ -92,79 +97,106 @@ class Zip extends AbstractFormatter
             ));
         }
 
-        $filepath = $this->isOutput ? $this->output : $this->filepath;
         $resourceType = $this->options['resource_type'] ?? 'resources';
         $id = $this->isSingle ? $this->resource->id() : null;
         $filename = $this->getFilename($resourceType, $this->getExtension(), $id);
 
-        $response = new Stream();
-        $response
-            ->setStream(fopen($filepath, 'rb'))
-            ->setStreamName($filepath);
-        $response->setCleanup(!$this->isOutput);
+        $response = new PhpResponse();
         $response
             ->getHeaders()
             ->addHeaderLine('Content-Type: ' . $this->getMediaType())
             ->addHeaderLine('Content-Disposition: attachment; filename=' . $filename)
-            ->addHeaderLine('Content-Length: ' . filesize($filepath))
-            ->addHeaderLine('Cache-Control: max-age=0')
+            ->addHeaderLine('Cache-Control: no-cache, no-store, must-revalidate')
             ->addHeaderLine('Expires: 0')
-            ->addHeaderLine('Pragma: public');
+            ->addHeaderLine('Pragma: no-cache');
+        $response->sendHeaders();
+
+        while (ob_get_level()) {
+            ob_end_clean();
+        }
+        if (function_exists('set_time_limit')) {
+            @set_time_limit(0);
+        }
+
+        $this->writeZip(fopen('php://output', 'wb'), true);
         return $response;
     }
 
     protected function reset(): self
     {
-        $this->filepath = null;
+        $this->files = null;
         return parent::reset();
     }
 
+    /**
+     * List the files and write the zip when the output is a file.
+     *
+     * The limits are checked here, before any output.
+     */
     protected function process(): self
     {
-        // The extension zip is not required to install the module.
-        if (!class_exists('ZipArchive')) {
+        if ($this->files !== null) {
+            return $this;
+        }
+
+        // The dependency is not available when the module is installed from
+        // the sources without composer.
+        if (!class_exists(ZipStream::class)) {
             $this->hasError = true;
             $this->logger->err(
-                'The php extension "zip" is required to export the files.' // @translate
+                'The library "{library}" is required to export the files. Run "composer install" in the module directory.', // @translate
+                ['library' => 'maennchen/zipstream-php']
             );
             return $this;
         }
 
-        $files = $this->listFiles();
-        if (!$files) {
+        $this->files = $this->listFiles();
+        if (!$this->files) {
             throw new OutputException($this->translate(
                 'No file to download.' // @translate
             ));
         }
 
-        // The directory of exports is protected and sized for files, unlike
-        // the system temp directory.
-        $filepath = $this->isOutput ? $this->output : tempnam($this->basePath() . '/bulk_export', 'zip_');
-        $zip = new ZipArchive();
-        if ($zip->open($filepath, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
-            $this->hasError = true;
-            $this->logger->err(
-                'Unable to create the zip file {file}.', // @translate
-                ['file' => $filepath]
-            );
-            return $this;
+        if ($this->isOutput) {
+            $stream = fopen($this->output, 'wb');
+            if (!$stream) {
+                $this->hasError = true;
+                $this->logger->err(
+                    'Unable to create the zip file {file}.', // @translate
+                    ['file' => $this->output]
+                );
+                return $this;
+            }
+            $this->writeZip($stream);
+            fclose($stream);
         }
 
+        return $this;
+    }
+
+    /**
+     * Write the zip of the listed files into a stream.
+     *
+     * @param resource $stream
+     */
+    protected function writeZip($stream, bool $flush = false): void
+    {
+        $zip = new ZipStream(
+            outputStream: $stream,
+            sendHttpHeaders: false,
+            defaultCompressionMethod: CompressionMethod::DEFLATE,
+            flushOutput: $flush,
+        );
         $basePath = $this->basePath();
         $naming = $this->options['zip_files_naming'];
-        foreach ($files as $file) {
-            $entryName = $this->zipEntryName($file, $naming);
-            $zip->addFile($basePath . '/' . $file['file'], $entryName);
-            if ($this->isCompressed($file['media_type'])) {
-                $zip->setCompressionName($entryName, ZipArchive::CM_STORE);
-            }
+        foreach ($this->files as $file) {
+            $zip->addFileFromPath(
+                fileName: $this->zipEntryName($file, $naming),
+                path: $basePath . '/' . $file['file'],
+                compressionMethod: $this->isCompressed($file['media_type']) ? CompressionMethod::STORE : CompressionMethod::DEFLATE,
+            );
         }
-        $zip->close();
-
-        if (!$this->isOutput) {
-            $this->filepath = $filepath;
-        }
-        return $this;
+        $zip->finish();
     }
 
     /**
