@@ -211,7 +211,7 @@ abstract class AbstractFormatter implements FormatterInterface
         return $this->content;
     }
 
-    public function getResponse(): HttpResponse
+    public function getResponse(): \Laminas\Http\Response
     {
         $content = $this->getContent();
         if ($content === false) {

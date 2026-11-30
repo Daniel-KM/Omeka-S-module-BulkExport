@@ -30,7 +30,7 @@ interface FormatterInterface
     /**
      * Get the formatted resources as a response.
      */
-    public function getResponse(): \Laminas\Http\PhpEnvironment\Response;
+    public function getResponse(): \Laminas\Http\Response;
 
     /**
      * Prepare output for one or multiple resources or ids or via a query.

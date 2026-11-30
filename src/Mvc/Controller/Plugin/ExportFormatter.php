@@ -3,7 +3,7 @@
 namespace BulkExport\Mvc\Controller\Plugin;
 
 use BulkExport\Formatter\Manager as FormatterManager;
-use Laminas\Http\PhpEnvironment\Response as HttpResponse;
+use Laminas\Http\Response as HttpResponse;
 use Laminas\Mvc\Controller\Plugin\AbstractPlugin;
 
 class ExportFormatter extends AbstractPlugin
