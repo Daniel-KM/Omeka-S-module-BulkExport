@@ -76,9 +76,9 @@ class ZipFilesTest extends AbstractHttpControllerTestCase
         return [$item->id(), $mediaIds];
     }
 
-    protected function zipEntries(string $format, int $jobId): array
+    protected function zipEntries(string $format, int $exportId): array
     {
-        $filepath = $this->basePath() . '/temp/export_' . $format . '_' . $jobId . '_0001.zip';
+        $filepath = $this->basePath() . '/bulk_export/export_' . $exportId . '_' . $format . '_0001.zip';
         $this->assertFileExists($filepath);
         $this->tempFiles[] = $filepath;
         $zip = new \ZipArchive();
@@ -117,9 +117,9 @@ class ZipFilesTest extends AbstractHttpControllerTestCase
             fn ($id) => "$dir/$itemId/$id.$extension",
             $mediaIds
         );
-        $this->assertSame($expected('original', 'tif'), $this->zipEntries('original', $job->getId()));
+        $this->assertSame($expected('original', 'tif'), $this->zipEntries('original', $export->getId()));
         // Thumbnails are stored as jpeg, whatever the original format.
-        $this->assertSame($expected('large', 'jpg'), $this->zipEntries('large', $job->getId()));
+        $this->assertSame($expected('large', 'jpg'), $this->zipEntries('large', $export->getId()));
     }
 
     public function testZipEntryNames(): void
