@@ -43,11 +43,6 @@ class Export extends AbstractJob
     protected $basePath;
 
     /**
-     * @var string
-     */
-    protected $baseUrl;
-
-    /**
      * @var \Doctrine\DBAL\Connection
      */
     protected $connection;
@@ -1137,7 +1132,6 @@ class Export extends AbstractJob
 
         $config = $this->services->get('Config');
         $this->basePath = $config['file_store']['local']['base_path'] ?: (OMEKA_PATH . '/files');
-        $this->baseUrl = $config['file_store']['local']['base_uri'] ?: $this->services->get('Router')->getBaseUrl() . '/files';
 
         $this->connection = $this->services->get('Omeka\Connection');
         $this->entityManager = $this->services->get('Omeka\EntityManager');
@@ -1170,10 +1164,16 @@ class Export extends AbstractJob
             // TODO Limit by total number of files by zip.
             $total = $this->zipFilesForType($resourceType, $ids, $format, 0);
 
+            // The directory is protected, so the zip is streamed by the admin.
+            $download = $this->services->get('ViewHelperManager')->get('url')->__invoke(
+                'admin/bulk-export/id',
+                ['controller' => 'export', 'action' => 'download', 'id' => $this->export->id()],
+                ['query' => ['zip' => $format]]
+            );
             $this->logger->notice(
                 'End of creation of zip for format {format} to {download}: {total} files.', // @translate
                 // TODO For now, only one file.
-                ['format' => $format, 'download' => $this->baseUrl . '/temp/export_' . $format . '_' . $this->job->getId() . '_0001.zip', 'total' => $total]
+                ['format' => $format, 'download' => $download, 'total' => $total]
             );
         }
 
@@ -1210,11 +1210,13 @@ class Export extends AbstractJob
         $filesZip = [];
         $index = 0;
         $indexFile = 1;
-        $baseFilename = $this->basePath . '/temp/tmp/export_' . $format . '_' . $this->job->getId() . '_';
-        $finalBaseFilename = $this->basePath . '/temp/export_' . $format . '_' . $this->job->getId() . '_';
+        $baseFilename = $this->basePath . '/bulk_export/export_' . $this->export->id() . '_' . $format . '_';
         $totalChunks = $totalFiles && $by ? (int) ceil($totalFiles / $by) : 0;
 
-        @mkdir(dirname($baseFilename), 0775, true);
+        // Remove the zip files of a previous run.
+        foreach (glob($baseFilename . '*.zip') as $file) {
+            @unlink($file);
+        }
 
         foreach (array_chunk($storageFiles, $by ?: 10000000) as $files) {
             if ($this->shouldStop()) {
@@ -1231,7 +1233,7 @@ class Export extends AbstractJob
             $filepath = $baseFilename . sprintf('%04d', ++$index) . '.zip';
             $filesZip[] = $filepath;
 
-            @unlink($filepath);
+            // The zip is written in a temp file renamed on close.
             $zip = new ZipArchive();
             $zip->open($filepath, ZipArchive::CREATE | ZipArchive::OVERWRITE);
             $comment = <<<INI
@@ -1254,18 +1256,6 @@ class Export extends AbstractJob
             }
 
             $zip->close();
-        }
-
-        // Remove all old zip files for this type.
-        $removeList = glob($finalBaseFilename . '*.zip');
-        // $removeList[] = $this->basePath . '/temp/zipfiles.txt';
-        foreach ($removeList as $file) {
-            @unlink($file);
-        }
-
-        // Move temp zip files to final destination.
-        foreach ($filesZip as $file) {
-            rename($file, str_replace($baseFilename, $finalBaseFilename, $file));
         }
 
         return count($filesZip);

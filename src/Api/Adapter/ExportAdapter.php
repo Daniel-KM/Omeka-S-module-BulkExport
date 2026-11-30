@@ -106,6 +106,12 @@ class ExportAdapter extends AbstractEntityAdapter
         $entity = parent::deleteEntity($request);
 
         // Deletion rights is already checked.
+        $config = $this->getServiceLocator()->get('Config');
+        $basePath = $config['file_store']['local']['base_path'] ?: (OMEKA_PATH . '/files');
+        foreach (glob($basePath . '/bulk_export/export_' . $entity->getId() . '_*.zip') ?: [] as $file) {
+            @unlink($file);
+        }
+
         $filename = $entity->getFilename();
         if (!$filename) {
             return $entity;

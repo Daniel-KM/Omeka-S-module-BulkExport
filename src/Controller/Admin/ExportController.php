@@ -165,14 +165,23 @@ class ExportController extends AbstractActionController
         $id = $this->params()->fromRoute('id');
         $export = $this->api()->read('bulk_exports', ['id' => $id])->getContent();
 
-        $filepath = $export->filename(true);
-        if (!$filepath) {
-            throw new \Omeka\Mvc\Exception\NotFoundException();
-        }
-
         $services = $this->getEvent()->getApplication()->getServiceManager();
         $config = $services->get('Config');
         $basePath = $config['file_store']['local']['base_path'] ?: (OMEKA_PATH . '/files');
+
+        // Zip of the media files, created with the export.
+        $zip = (string) $this->params()->fromQuery('zip');
+        if ($zip !== '') {
+            if (!preg_match('/^[a-z_]+$/', $zip)) {
+                throw new \Omeka\Mvc\Exception\NotFoundException();
+            }
+            $filepath = $basePath . '/bulk_export/export_' . $export->id() . '_' . $zip . '_0001.zip';
+        } else {
+            $filepath = $export->filename(true);
+        }
+        if (!$filepath) {
+            throw new \Omeka\Mvc\Exception\NotFoundException();
+        }
 
         $response = $this->sendFilePrivate($filepath, $basePath . '/bulk_export');
         if (!$response) {
