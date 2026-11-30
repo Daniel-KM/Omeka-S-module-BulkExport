@@ -25,6 +25,9 @@ resource show view via a resource page block or via an event.
 Internally, it allows to manage output formats, that are responsible for
 exporting metadata into a file, a stream or as a string.
 
+The files of the media can be downloaded as a zip too, for example to allow
+registered users to get the files of a search result.
+
 You may use module [Bibliography] to add old bibliographic formats (`bibtex`,
 `csl`, `ris`).
 
@@ -35,7 +38,9 @@ Installation
 See general end user documentation for [installing a module].
 
 This module requires the modules [Common] and [Log], that should be installed
-first.
+first, and php 8.2 or later. The php extensions `dom`, `xml`, `xmlreader` and
+`zip` are required for the exports to zip and office formats (ods, odt, xlsx);
+a warning is displayed during installation when they are missing.
 
 For Omeka S v3, the module [Blocks Disposition] can be used to add it in the
 public sites. This is useless for Omeka S v4.
@@ -92,7 +97,7 @@ used anywhere else.
 
 The export is available directly as `/s/my-site/item/{id}.ods`, or any other
 extension (`csv`, `tsv`, `ods`, `json`, `jsonld`, `geojson`, `list.txt`, `txt`,
-`odt`), or the one of other modules, in particular [Bibliography]. This feature
+`odt`, `zip`), or the one of other modules, in particular [Bibliography]. This feature
 is compatible with the module [Clean Url].
 
 The export is available through the api endpoint too at `/api/items/{id}.ods`
@@ -118,11 +123,57 @@ server configuration). They are downloaded from the admin board, via the list
 of exports or at `/admin/bulk-export/export/{id}/download`.
 
 The bulk export can zip the files too (original, thumbnails or assets), in
-`files/temp/export_{format}_{job id}_0001.zip`. The names of the files in the
-zip can be the storage names (default), or grouped by item: a folder by item
-with the media ids (`original/{item id}/{media id}.jpg`), or the item id as
+`files/bulk_export/export_{export id}_{format}_0001.zip`, downloaded at
+`/admin/bulk-export/export/{id}/download?zip={format}`. The names of the files
+in the zip can be the storage names (default), or grouped by item: a folder by
+item with the media ids (`original/{item id}/{media id}.jpg`), or the item id as
 prefix (`original/{item id}_{media id}.jpg`). The asset of an item is named
 `asset`.
+
+### Zip of files in public sites
+
+The files of the media can be downloaded as a zip directly, like the other
+formats, for example `/s/my-site/item.zip?fulltext_search=xxx`, `/s/my-site/item/151.zip`
+or with the facets of the module [Advanced Search]. To display it, check "zip"
+in the list of formatters of the site settings.
+
+The settings are available in the main settings and in the site settings:
+
+| Setting                        | Default       | Description                                                          |
+|--------------------------------|---------------|----------------------------------------------------------------------|
+| `bulkexport_zip_require_login` | true          | Restrict to authenticated users, for example guest users             |
+| `bulkexport_zip_files`         | `original`    | Original or thumbnail type (`large`, `medium`, `square`)             |
+| `bulkexport_zip_media_types`   | (all)         | Media types (`image/jpeg`), groups (`image/*`) or extensions (`glb`) |
+| `bulkexport_zip_limit`         | 100           | Maximum number of files by zip                                       |
+| `bulkexport_zip_max_size`      | 500           | Maximum total size of files by zip, in MB                            |
+| `bulkexport_zip_files_naming`  | `item_folder` | Names of the files in the zip (see above)                            |
+
+When the login is required, anonymous visitors don't see the link and get an
+error 403. When a limit is reached, the user is redirected to the previous page
+with a message inviting to refine the search. The private media and the files
+restricted by the module [Access] are skipped.
+
+The zip is streamed while it is built, like in the module [Zip Download],
+without temporary file, so the download starts immediately, whatever the size of
+the files, and the time limit of php is lifted. The files are compressed, except
+the formats that are already compressed (jpeg, png, pdf, audio, video,
+archives…), that are stored as is. The limits are useful to keep reasonable
+downloads. The files should be stored locally.
+
+### Properties of media
+
+The properties of the media can be exported with their item: select "All used
+properties" in the group "Media" of the metadata. Each property used by the
+media of the exported items is output in a column `o:media/{term}`, for example
+`o:media/dcterms:description`, with the values of all the media of the item. A
+specific property can be set too, for example `o:media/dcterms:rights`.
+
+To output the values of the item and of its media in the same column, merge them
+with the field labels (see below):
+
+```
+Title = dcterms:title o:media/dcterms:title
+```
 
 ### Size filter of properties
 
@@ -335,15 +386,18 @@ Copyright
 * Copyright Daniel Berthereau, 2019-2026 (see [Daniel-KM] on GitLab)
 
 This module was initially inspired by the [Omeka Classic] [Export plugin], built
-by [Biblibre], but is now fully restructured and rewritten on another design
-pattern.
+by [Biblibre], but rewritten on another design pattern. The management of the
+zips was done for the [University of Durham].
 
 
 [Bulk Export]: https://gitlab.com/Daniel-KM/Omeka-S-module-BulkExport
 [Omeka S]: https://omeka.org/s
 [Bibliography]: https://gitlab.com/Daniel-KM/Omeka-S-module-Bibliography
 [Blocks Disposition]: https://gitlab.com/Daniel-KM/Omeka-S-module-BlocksDisposition
+[Access]: https://gitlab.com/Daniel-KM/Omeka-S-module-Access
+[Advanced Search]: https://gitlab.com/Daniel-KM/Omeka-S-module-AdvancedSearch
 [Clean Url]: https://gitlab.com/Daniel-KM/Omeka-S-module-CleanUrl
+[Zip Download]: https://gitlab.com/Daniel-KM/Omeka-S-module-ZipDownload
 [Common]: https://gitlab.com/Daniel-KM/Omeka-S-module-Common
 [Log]: https://gitlab.com/Daniel-KM/Omeka-S-module-Log
 [BulkExport.zip]: https://gitlab.com/Daniel-KM/Omeka-S-module-BulkExport/releases
@@ -360,4 +414,5 @@ pattern.
 [Export plugin]: https://github.com/BibLibre/Omeka-plugin-Import
 [BibLibre]: https://github.com/BibLibre
 [GitLab]: https://gitlab.com/Daniel-KM
+[University of Durham]: https://www.durham.ac.uk
 [Daniel-KM]: https://gitlab.com/Daniel-KM "Daniel Berthereau"
