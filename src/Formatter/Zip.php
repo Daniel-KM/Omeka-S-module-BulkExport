@@ -21,6 +21,36 @@ class Zip extends AbstractFormatter
     protected $extension = 'zip';
     protected $mediaType = 'application/zip';
 
+    /**
+     * Media types already compressed, so stored as is to save time.
+     */
+    const COMPRESSED_MEDIA_TYPES = [
+        'application/epub+zip',
+        'application/gzip',
+        'application/pdf',
+        'application/vnd.oasis.opendocument.',
+        'application/vnd.openxmlformats-officedocument.',
+        'application/x-7z-compressed',
+        'application/x-bzip2',
+        'application/x-rar-compressed',
+        'application/x-xz',
+        'application/zip',
+        'audio/aac',
+        'audio/flac',
+        'audio/mp4',
+        'audio/mpeg',
+        'audio/ogg',
+        'audio/webm',
+        'image/avif',
+        'image/gif',
+        'image/heic',
+        'image/jp2',
+        'image/jpeg',
+        'image/png',
+        'image/webp',
+        'video/',
+    ];
+
     protected $defaultOptions = [
         // Original or a thumbnail type.
         'zip_files' => 'original',
@@ -125,8 +155,9 @@ class Zip extends AbstractFormatter
         foreach ($files as $file) {
             $entryName = $this->zipEntryName($file, $naming);
             $zip->addFile($basePath . '/' . $file['file'], $entryName);
-            // Media files are generally already compressed.
-            $zip->setCompressionName($entryName, ZipArchive::CM_STORE);
+            if ($this->isCompressed($file['media_type'])) {
+                $zip->setCompressionName($entryName, ZipArchive::CM_STORE);
+            }
         }
         $zip->close();
 
@@ -139,8 +170,8 @@ class Zip extends AbstractFormatter
     /**
      * List the readable files of the allowed media of the resources.
      *
-     * @return array[] Files with keys "file" (relative path), "item_id" and
-     *   "media_id".
+     * @return array[] Files with keys "file" (relative path), "item_id",
+     *   "media_id" and "media_type".
      * @throws OutputException When there are more files or a bigger size than
      *   the limits.
      */
@@ -214,6 +245,7 @@ class Zip extends AbstractFormatter
                 'file' => $file,
                 'item_id' => (int) $row['item_id'],
                 'media_id' => $mediaId,
+                'media_type' => $isOriginal ? strtolower((string) $row['media_type']) : 'image/jpeg',
             ];
             if ($limit && count($files) > $limit) {
                 throw new OutputException($this->translate(
@@ -261,6 +293,16 @@ class Zip extends AbstractFormatter
                     return true;
                 }
             } elseif ($pattern === $mediaType) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    protected function isCompressed(string $mediaType): bool
+    {
+        foreach (self::COMPRESSED_MEDIA_TYPES as $compressedType) {
+            if (strpos($mediaType, $compressedType) === 0) {
                 return true;
             }
         }
