@@ -78,7 +78,7 @@ class Module extends AbstractModule
             ))->setTranslator($translator);
         }
 
-        if (!$this->checkModuleActiveVersion('Log', '3.4.43')) {
+        if (!$this->checkModuleActiveVersion('Log', '3.4.45')) {
             $errors[] = (string) (new PsrMessage(
                 'The module {module} should be upgraded to version {version} or later.', // @translate
                 ['module' => 'Log', 'version' => '3.4.43']
