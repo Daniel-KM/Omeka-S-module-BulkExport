@@ -121,6 +121,19 @@ class SettingsFieldset extends Fieldset
                 ],
             ])
             ->add([
+                'name' => 'bulkexport_zip_max_size',
+                'type' => Element\Number::class,
+                'options' => [
+                    'element_group' => 'export',
+                    'label' => 'Zip: maximum total size of files (MB)', // @translate
+                    'info' => 'When the size is greater, the user is invited to refine the search. No limit if empty.', // @translate
+                ],
+                'attributes' => [
+                    'id' => 'bulkexport_zip_max_size',
+                    'min' => 0,
+                ],
+            ])
+            ->add([
                 'name' => 'bulkexport_zip_files_naming',
                 'type' => CommonElement\OptionalRadio::class,
                 'options' => [

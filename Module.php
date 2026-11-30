@@ -409,6 +409,10 @@ class Module extends AbstractModule
                     'required' => false,
                 ])
                 ->add([
+                    'name' => 'bulkexport_zip_max_size',
+                    'required' => false,
+                ])
+                ->add([
                     'name' => 'bulkexport_zip_files_naming',
                     'required' => false,
                 ]);
@@ -455,6 +459,10 @@ class Module extends AbstractModule
             ])
             ->add([
                 'name' => 'bulkexport_zip_limit',
+                'required' => false,
+            ])
+            ->add([
+                'name' => 'bulkexport_zip_max_size',
                 'required' => false,
             ])
             ->add([

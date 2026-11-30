@@ -523,6 +523,7 @@ $conf = [
             'bulkexport_zip_files' => 'original',
             'bulkexport_zip_media_types' => [],
             'bulkexport_zip_limit' => 100,
+            'bulkexport_zip_max_size' => 500,
             'bulkexport_zip_files_naming' => 'item_folder',
         ],
         'site_settings' => [
@@ -568,6 +569,7 @@ $conf = [
             'bulkexport_zip_files' => 'original',
             'bulkexport_zip_media_types' => [],
             'bulkexport_zip_limit' => 100,
+            'bulkexport_zip_max_size' => 500,
             'bulkexport_zip_files_naming' => 'item_folder',
         ],
     ],

@@ -28,6 +28,8 @@ class Zip extends AbstractFormatter
         'zip_media_types' => [],
         // Maximum number of files; no limit if empty.
         'zip_limit' => 0,
+        // Maximum total size of files in MB; no limit if empty.
+        'zip_max_size' => 0,
         'zip_files_naming' => 'item_folder',
     ];
 
@@ -105,7 +107,9 @@ class Zip extends AbstractFormatter
             ));
         }
 
-        $filepath = $this->isOutput ? $this->output : tempnam(sys_get_temp_dir(), 'omk_zip_');
+        // The directory of exports is protected and sized for files, unlike
+        // the system temp directory.
+        $filepath = $this->isOutput ? $this->output : tempnam($this->basePath() . '/bulk_export', 'zip_');
         $zip = new ZipArchive();
         if ($zip->open($filepath, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
             $this->hasError = true;
@@ -137,7 +141,8 @@ class Zip extends AbstractFormatter
      *
      * @return array[] Files with keys "file" (relative path), "item_id" and
      *   "media_id".
-     * @throws OutputException When there are more files than the limit.
+     * @throws OutputException When there are more files or a bigger size than
+     *   the limits.
      */
     protected function listFiles(): array
     {
@@ -183,6 +188,8 @@ class Zip extends AbstractFormatter
 
         $basePath = $this->basePath();
         $limit = (int) $this->options['zip_limit'];
+        $maxSize = (int) $this->options['zip_max_size'];
+        $totalSize = 0;
 
         $files = [];
         foreach ($rows as $row) {
@@ -199,7 +206,8 @@ class Zip extends AbstractFormatter
             $file = $isOriginal
                 ? 'original/' . $row['storage_id'] . (strlen((string) $row['extension']) ? '.' . $row['extension'] : '')
                 : $format . '/' . $row['storage_id'] . '.jpg';
-            if (!is_readable($basePath . '/' . $file)) {
+            $filepath = $basePath . '/' . $file;
+            if (!is_readable($filepath)) {
                 continue;
             }
             $files[] = [
@@ -211,6 +219,13 @@ class Zip extends AbstractFormatter
                 throw new OutputException($this->translate(
                     'There are more than {limit} files to download. Refine the search to reduce the number of resources.', // @translate
                     ['limit' => $limit]
+                ));
+            }
+            $totalSize += (int) filesize($filepath);
+            if ($maxSize && $totalSize > $maxSize * 1048576) {
+                throw new OutputException($this->translate(
+                    'The files to download are bigger than {size} MB. Refine the search to reduce the number of resources.', // @translate
+                    ['size' => $maxSize]
                 ));
             }
         }

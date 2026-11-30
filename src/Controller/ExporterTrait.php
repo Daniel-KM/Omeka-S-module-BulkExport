@@ -71,6 +71,7 @@ trait ExporterTrait
             $options['zip_files'] = $settings->get('bulkexport_zip_files', 'original');
             $options['zip_media_types'] = $settings->get('bulkexport_zip_media_types', []);
             $options['zip_limit'] = (int) $settings->get('bulkexport_zip_limit', 100);
+            $options['zip_max_size'] = (int) $settings->get('bulkexport_zip_max_size', 500);
             $options['zip_files_naming'] = $settings->get('bulkexport_zip_files_naming', 'item_folder');
         }
 
