@@ -137,6 +137,7 @@ trait MetadataSelectTrait
                     'o:media/o:filename/square' => 'File name of square thumbnail', // @translate
                     'o:media/dcterms:identifier' => 'Identifier', // @translate
                     'o:media/dcterms:title' => 'Label (first title)', // @translate
+                    'o:media/properties' => 'All used properties', // @translate
                 ],
             ],
             'o:asset' => [

@@ -536,6 +536,12 @@ trait ResourceFieldsTrait
             $listFieldNames = array_merge($listFieldNames, $usedProperties);
         }
 
+        $index = array_search('o:media/properties', $listFieldNames);
+        if ($index !== false) {
+            unset($listFieldNames[$index]);
+            $listFieldNames = array_merge($listFieldNames, $this->usedMediaPropertyFields());
+        }
+
         $maxSizes = array_intersect($this->propertySizesMinMax['max_size'], $listFieldNames);
         if ($maxSizes) {
             $listFieldNames = array_diff($listFieldNames, $maxSizes);
@@ -647,6 +653,14 @@ trait ResourceFieldsTrait
 
         if (isset($mapping[$fieldName])) {
             return $mapping[$fieldName];
+        }
+
+        if ($this->isMediaPropertyField($fieldName)) {
+            $term = substr($fieldName, 8);
+            return sprintf(
+                $this->translator->translate('Media: %s'), // @translate
+                $useFirstTemplateProperty ? $this->translatePropertyTemplate($term) : $this->translateProperty($term)
+            );
         }
 
         if (strpos($fieldName, '[')) {
@@ -776,6 +790,43 @@ trait ResourceFieldsTrait
     /**
      * Check if field is a property (has colon but not o: prefix).
      */
+    /**
+     * Check if a field is a property of the media of items, like
+     * "o:media/dcterms:subject".
+     */
+    protected function isMediaPropertyField(string $fieldName): bool
+    {
+        if (strpos($fieldName, 'o:media/') !== 0) {
+            return false;
+        }
+        $term = substr($fieldName, 8);
+        return strpos($term, '/') === false && $this->isPropertyField($term);
+    }
+
+    /**
+     * Get the fields "o:media/{term}" of the properties used by the media of
+     * the resources, or of all media when there is no resource.
+     */
+    protected function usedMediaPropertyFields(): array
+    {
+        $mediaIds = [];
+        if (!empty($this->resourceIds)) {
+            $mediaIds = $this->services->get('Omeka\Connection')->executeQuery(
+                'SELECT `id` FROM `media` WHERE `item_id` IN (:ids)',
+                ['ids' => array_values(array_map('intval', $this->resourceIds))],
+                ['ids' => \Doctrine\DBAL\Connection::PARAM_INT_ARRAY]
+            )->fetchFirstColumn();
+            if (!$mediaIds) {
+                return [];
+            }
+        }
+        $terms = array_keys($this->getUsedPropertiesByTerm([
+            'entity_classes' => [\Omeka\Entity\Media::class],
+            'resource_ids' => $mediaIds,
+        ]));
+        return array_map(fn ($term) => 'o:media/' . $term, $terms);
+    }
+
     protected function isPropertyField(string $fieldName): bool
     {
         return strpos($fieldName, ':') !== false

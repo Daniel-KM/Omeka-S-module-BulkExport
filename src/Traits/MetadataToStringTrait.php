@@ -286,6 +286,20 @@ trait MetadataToStringTrait
                     ? $this->extractFirstValueOfResources($resource->targets(), $metadata)
                     : [];
 
+            // Properties of the media of items.
+            case $this->isMediaPropertyField($metadata):
+                $term = substr($metadata, 8);
+                if ($resource->resourceName() === 'media') {
+                    return $this->stringMetadata($resource, $term, $params);
+                } elseif ($resource->resourceName() !== 'items') {
+                    return [];
+                }
+                $values = [];
+                foreach ($resource->media() as $media) {
+                    $values = array_merge($values, $this->stringMetadata($media, $term, $params));
+                }
+                return $values;
+
             // Module HistoryLog.
             case 'operation':
                 return $this->lastOperation($resource);
