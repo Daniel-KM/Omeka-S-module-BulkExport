@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "7a0288bfa07daf1d1d0ee37c4d1d54d0",
+    "content-hash": "ff2b1bcd98ab43a352feb578be69d969",
     "packages": [
         {
             "name": "openspout/openspout",
@@ -269,7 +269,8 @@
     "platform": {},
     "platform-dev": {},
     "platform-overrides": {
-        "php": "8.1"
+        "php": "8.2",
+        "ext-gd": "8.2"
     },
     "plugin-api-version": "2.6.0"
 }

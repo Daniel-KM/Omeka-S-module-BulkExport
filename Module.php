@@ -71,10 +71,10 @@ class Module extends AbstractModule
 
         $errors = [];
 
-        if (PHP_VERSION_ID < 80100) {
+        if (PHP_VERSION_ID < 80200) {
             $errors[] = (string) (new PsrMessage(
                 'This version of module {module} requires a version of php ≥ {version}.', // @translate
-                ['module' => 'BulkExport', 'version' => '8.1']
+                ['module' => 'BulkExport', 'version' => '8.2']
             ))->setTranslator($translator);
         }
 
@@ -106,6 +106,16 @@ class Module extends AbstractModule
         $iterator = new \RecursiveIteratorIterator($directory);
         foreach ($iterator as $filepath => $file) {
             $this->installExporter($filepath);
+        }
+
+        $missing = array_filter(['dom', 'xml', 'xmlreader', 'zip'], fn ($extension) => !extension_loaded($extension));
+        if ($missing) {
+            $services = $this->getServiceLocator();
+            $message = (new PsrMessage(
+                'The php extensions {extensions} are missing: the exports to zip and office formats (ods, odt, xlsx) are unavailable.', // @translate
+                ['extensions' => implode(', ', $missing)]
+            ))->setTranslator($services->get('MvcTranslator'));
+            $services->get('ControllerPluginManager')->get('messenger')->addWarning($message);
         }
     }
 
