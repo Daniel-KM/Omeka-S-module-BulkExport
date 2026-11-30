@@ -8,6 +8,7 @@ use BulkExport\Formatter\Manager as FormatterManager;
 use BulkExport\Traits\ListTermsTrait;
 use BulkExport\Traits\MetadataToStringTrait;
 use BulkExport\Traits\ResourceFieldsTrait;
+use Common\Job\Exception\RuntimeException;
 use Common\Stdlib\PsrMessage;
 use Doctrine\DBAL\Connection;
 use Laminas\Log\Logger;
@@ -136,19 +137,17 @@ class Export extends AbstractJob
 
         $bulkExportId = $this->getArg('bulk_export_id');
         if (!$bulkExportId) {
-            $this->job->setStatus(\Omeka\Entity\Job::STATUS_ERROR);
-            $this->logger->err('Export record id is not set.'); // @translate
-            return;
+            throw new RuntimeException(
+                'Export record id is not set.' // @translate
+            );
         }
 
         $this->export = $this->api->search('bulk_exports', ['id' => $bulkExportId, 'limit' => 1])->getContent();
         if (!count($this->export)) {
-            $this->job->setStatus(\Omeka\Entity\Job::STATUS_ERROR);
-            $this->logger->err(
+            throw new RuntimeException(
                 'Export record id #{id} does not exist.', // @translate
                 ['id' => $bulkExportId]
             );
-            return;
         }
 
         $this->export = reset($this->export);
@@ -186,24 +185,16 @@ class Export extends AbstractJob
         // Get formatter directly.
         $this->formatter = $this->getFormatter();
         if (!$this->formatter) {
-            $this->job->setStatus(\Omeka\Entity\Job::STATUS_ERROR);
-            $this->logger->err(
+            throw new RuntimeException(
                 'Formatter "{formatter}" is not available.', // @translate
                 ['formatter' => $this->exporter->formatterName() ?? 'N/A']
             );
-            return;
         }
 
         // Initialize options from exporter config and export params.
         $this->initializeOptions();
 
-        // Validate output path.
-        if (!$this->isValid()) {
-            throw new \Omeka\Job\Exception\RuntimeException((string) new PsrMessage(
-                'Export error: {error}', // @translate
-                ['error' => 'Output directory is not writable']
-            ));
-        }
+        $this->checkOutputDir();
 
         $this->logger->log(Logger::NOTICE, 'Export started'); // @translate
 
@@ -700,15 +691,13 @@ class Export extends AbstractJob
     }
 
     /**
-     * Validate that the output directory is writable.
+     * Check that the output directory is writable.
      */
-    protected function isValid(): bool
+    protected function checkOutputDir(): void
     {
         $outputPath = $this->getOutputFilepath();
         $destinationDir = dirname($outputPath);
-        if ($this->checkDestinationDir($destinationDir) === null) {
-            return false;
-        }
+        $this->checkDestinationDir($destinationDir);
 
         // Keep the default directory protected against direct web access, even
         // when it is recreated by the job.
@@ -717,41 +706,32 @@ class Export extends AbstractJob
         if (mb_strpos($destinationDir . '/', $defaultDir . '/') === 0) {
             $this->services->get('Common\DirectoryManager')->protectDirectory($defaultDir);
         }
-
-        return true;
     }
 
     /**
      * Check or create the destination folder.
      */
-    protected function checkDestinationDir(string $dirPath): ?string
+    protected function checkDestinationDir(string $dirPath): void
     {
         if (strpos($dirPath, '../') !== false || strpos($dirPath, '..\\') !== false) {
-            $this->logger->err(
+            throw new RuntimeException(
                 'The path should not contain "../".', // @translate
                 ['folder' => $dirPath]
             );
-            return null;
         }
         if (file_exists($dirPath)) {
             if (!is_dir($dirPath) || !is_writeable($dirPath)) {
-                $this->logger->err(
+                throw new RuntimeException(
                     'The destination folder "{folder}" is not writeable.', // @translate
                     ['folder' => $dirPath]
                 );
-                return null;
             }
-        } else {
-            $result = @mkdir($dirPath, 0775, true);
-            if (!$result) {
-                $this->logger->err(
-                    'The destination folder "{folder}" is not writeable.', // @translate
-                    ['folder' => $dirPath]
-                );
-                return null;
-            }
+        } elseif (!@mkdir($dirPath, 0775, true)) {
+            throw new RuntimeException(
+                'The destination folder "{folder}" is not writeable.', // @translate
+                ['folder' => $dirPath]
+            );
         }
-        return $dirPath;
     }
 
     /**
