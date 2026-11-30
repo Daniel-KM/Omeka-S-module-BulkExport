@@ -54,6 +54,12 @@ class BulkExporters extends AbstractHelper
                 : $plugins->get('setting');
             $listFormatters = $setting('bulkexport_formatters') ?: [];
             $listFormatters = array_intersect(array_keys($this->formatters), $listFormatters);
+            if (in_array('zip', $listFormatters)
+                && !$plugins->get('identity')()
+                && $setting('bulkexport_zip_require_login', true)
+            ) {
+                $listFormatters = array_diff($listFormatters, ['zip']);
+            }
             foreach ($listFormatters as $formatter) {
                 $availables[$formatter] = $this->formatterManager->get($formatter)->getLabel();
             }

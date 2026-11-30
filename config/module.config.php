@@ -115,7 +115,7 @@ $conf = [
                                 'options' => [
                                     'route' => '.:format',
                                     'constraints' => [
-                                        'format' => 'csv|geojson|json-ld|json-table|json|list\.txt|ods|odt|tsv|txt',
+                                        'format' => 'csv|geojson|json-ld|json-table|json|list\.txt|ods|odt|tsv|txt|zip',
                                         'action' => 'browse',
                                     ],
                                     'defaults' => [
@@ -134,7 +134,7 @@ $conf = [
                                 'options' => [
                                     'route' => '.:format',
                                     'constraints' => [
-                                        'format' => 'csv|geojson|json-ld|json-table|json|list\.txt|ods|odt|tsv|txt',
+                                        'format' => 'csv|geojson|json-ld|json-table|json|list\.txt|ods|odt|tsv|txt|zip',
                                         'action' => 'show',
                                     ],
                                     'defaults' => [
@@ -153,7 +153,7 @@ $conf = [
                             'route' => '/:controller:.:format',
                             'constraints' => [
                                 'controller' => 'resource|item-set|item|media|annotation',
-                                'format' => 'csv|geojson|json-ld|json-table|json|list\.txt|ods|odt|tsv|txt',
+                                'format' => 'csv|geojson|json-ld|json-table|json|list\.txt|ods|odt|tsv|txt|zip',
                                 'action' => 'browse',
                             ],
                             'defaults' => [
@@ -168,7 +168,7 @@ $conf = [
                             'route' => '/:controller/:id:.:format',
                             'constraints' => [
                                 'controller' => 'resource|item-set|item|media|annotation',
-                                'format' => 'csv|geojson|json-ld|json-table|json|list\.txt|ods|odt|tsv|txt',
+                                'format' => 'csv|geojson|json-ld|json-table|json|list\.txt|ods|odt|tsv|txt|zip',
                                 'id' => '\d+',
                                 'action' => 'show',
                             ],
@@ -234,7 +234,7 @@ $conf = [
                                 'options' => [
                                     'route' => '.:format',
                                     'constraints' => [
-                                        'format' => 'csv|geojson|json-ld|json-table|json|list\.txt|ods|odt|tsv|txt',
+                                        'format' => 'csv|geojson|json-ld|json-table|json|list\.txt|ods|odt|tsv|txt|zip',
                                         'action' => 'browse',
                                     ],
                                     'defaults' => [
@@ -253,7 +253,7 @@ $conf = [
                                 'options' => [
                                     'route' => '.:format',
                                     'constraints' => [
-                                        'format' => 'csv|geojson|json-ld|json-table|json|list\.txt|ods|odt|tsv|txt',
+                                        'format' => 'csv|geojson|json-ld|json-table|json|list\.txt|ods|odt|tsv|txt|zip',
                                         'action' => 'show',
                                     ],
                                     'defaults' => [
@@ -271,7 +271,7 @@ $conf = [
                             'route' => '/:controller:.:format',
                             'constraints' => [
                                 'controller' => 'resource|item-set|item|media|annotation',
-                                'format' => 'csv|geojson|json-ld|json-table|json|list\.txt|ods|odt|tsv|txt',
+                                'format' => 'csv|geojson|json-ld|json-table|json|list\.txt|ods|odt|tsv|txt|zip',
                                 'action' => 'browse',
                             ],
                             'defaults' => [
@@ -286,7 +286,7 @@ $conf = [
                             'route' => '/:controller/:id:.:format',
                             'constraints' => [
                                 'controller' => 'resource|item-set|item|media|annotation',
-                                'format' => 'csv|geojson|json-ld|json-table|json|list\.txt|ods|odt|tsv|txt',
+                                'format' => 'csv|geojson|json-ld|json-table|json|list\.txt|ods|odt|tsv|txt|zip',
                                 'id' => '\d+',
                                 'action' => 'show',
                             ],
@@ -311,7 +311,7 @@ $conf = [
                                     'route' => '.:format',
                                     'constraints' => [
                                         'controller' => 'resources|item_sets|items|media|annotations',
-                                        'format' => 'csv|geojson|json-ld|json-table|json|list\.txt|ods|odt|tsv|txt',
+                                        'format' => 'csv|geojson|json-ld|json-table|json|list\.txt|ods|odt|tsv|txt|zip',
                                     ],
                                     'defaults' => [
                                         // Don't set default action: it is a rest route.
@@ -337,7 +337,7 @@ $conf = [
                                     'route' => '.:format',
                                     'constraints' => [
                                         'controller' => 'resources|item_sets|items|media|annotations',
-                                        'format' => 'csv|geojson|json-ld|json-table|json|list\.txt|ods|odt|tsv|txt',
+                                        'format' => 'csv|geojson|json-ld|json-table|json|list\.txt|ods|odt|tsv|txt|zip',
                                     ],
                                     'defaults' => [
                                         // Don't set default action: it is a rest route.
@@ -431,6 +431,7 @@ $conf = [
             Formatter\TemplateTxt::class => Service\PluginManagerFactory::class,
             Formatter\Tsv::class => Service\PluginManagerFactory::class,
             Formatter\Txt::class => Service\PluginManagerFactory::class,
+            Formatter\Zip::class => Service\PluginManagerFactory::class,
         ],
         'aliases' => [
             'csv' => Formatter\Csv::class,
@@ -443,6 +444,7 @@ $conf = [
             'odt' => Formatter\Odt::class,
             'tsv' => Formatter\Tsv::class,
             'txt' => Formatter\Txt::class,
+            'zip' => Formatter\Zip::class,
         ],
     ],
     // Formatter form classes for admin configuration.
@@ -517,6 +519,11 @@ $conf = [
             'bulkexport_separator' => ' | ',
             'bulkexport_value_per_column' => false,
             'bulkexport_column_metadata' => [],
+            'bulkexport_zip_require_login' => true,
+            'bulkexport_zip_files' => 'original',
+            'bulkexport_zip_media_types' => [],
+            'bulkexport_zip_limit' => 100,
+            'bulkexport_zip_files_naming' => 'item_folder',
         ],
         'site_settings' => [
             // Triggered partials are deprecated with new themes. Placements use
@@ -557,6 +564,11 @@ $conf = [
             'bulkexport_separator' => ' | ',
             'bulkexport_value_per_column' => false,
             'bulkexport_column_metadata' => [],
+            'bulkexport_zip_require_login' => true,
+            'bulkexport_zip_files' => 'original',
+            'bulkexport_zip_media_types' => [],
+            'bulkexport_zip_limit' => 100,
+            'bulkexport_zip_files_naming' => 'item_folder',
         ],
     ],
 ];

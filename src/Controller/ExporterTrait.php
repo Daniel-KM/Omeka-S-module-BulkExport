@@ -28,6 +28,17 @@ trait ExporterTrait
             ));
         }
 
+        // Below are set the same settings in admin/api or site.
+        $isSiteRequest = $this->status()->isSiteRequest();
+        $settings = $isSiteRequest ? $this->siteSettings() : $this->settings();
+
+        $isZip = $format === 'zip';
+        if ($isZip && !$this->identity() && $settings->get('bulkexport_zip_require_login', true)) {
+            throw new \Omeka\Mvc\Exception\PermissionDeniedException(
+                $this->translate('Log in to download files.') // @translate
+            );
+        }
+
         if (!$resources) {
             $resources = $this->resourcesFromRoute($resourceName);
         }
@@ -36,11 +47,6 @@ trait ExporterTrait
 
         // Copied in \ApiInfo\Controller\ApiController::getExportOptions().
         /** @see \BulkExport\Controller\Admin\ExporterController::startAction() */
-
-        // Below are set the same settings in admin/api or site.
-        $isSiteRequest = $this->status()->isSiteRequest();
-        $settings = $isSiteRequest ? $this->siteSettings() : $this->settings();
-
         $options = [];
         $options['site_slug'] = $isSiteRequest ? $this->params('site-slug') : null;
         $options['metadata'] = $settings->get('bulkexport_metadata', []);
@@ -61,11 +67,34 @@ trait ExporterTrait
         $options['is_site_request'] = $isSiteRequest;
         $options['resource_type'] = $resourceName;
         $options['limit'] = $resourceLimit;
+        if ($isZip) {
+            $options['zip_files'] = $settings->get('bulkexport_zip_files', 'original');
+            $options['zip_media_types'] = $settings->get('bulkexport_zip_media_types', []);
+            $options['zip_limit'] = (int) $settings->get('bulkexport_zip_limit', 100);
+            $options['zip_files_naming'] = $settings->get('bulkexport_zip_files_naming', 'item_folder');
+        }
 
-        return $exportFormatter
-            ->get($format)
-            ->format($resources, null, $options)
-            ->getResponse();
+        try {
+            return $exportFormatter
+                ->get($format)
+                ->format($resources, null, $options)
+                ->getResponse();
+        } catch (\BulkExport\Exception\OutputException $e) {
+            $this->messenger()->addError($e->getMessage());
+            return $this->redirect()->toUrl($this->refererOrHomeUrl());
+        }
+    }
+
+    protected function refererOrHomeUrl(): string
+    {
+        $request = $this->getRequest();
+        $referer = (string) $request->getServer('HTTP_REFERER');
+        if ($referer && parse_url($referer, PHP_URL_HOST) === $request->getUri()->getHost()) {
+            return $referer;
+        }
+        return $this->status()->isSiteRequest()
+            ? $this->url()->fromRoute('site', [], true)
+            : $this->url()->fromRoute('admin');
     }
 
     protected function resourceNameFromRoute(): ?string

@@ -395,6 +395,22 @@ class Module extends AbstractModule
                 ->add([
                     'name' => 'bulkexport_metadata_shapers',
                     'required' => false,
+                ])
+                ->add([
+                    'name' => 'bulkexport_zip_files',
+                    'required' => false,
+                ])
+                ->add([
+                    'name' => 'bulkexport_zip_media_types',
+                    'required' => false,
+                ])
+                ->add([
+                    'name' => 'bulkexport_zip_limit',
+                    'required' => false,
+                ])
+                ->add([
+                    'name' => 'bulkexport_zip_files_naming',
+                    'required' => false,
                 ]);
         return;
     }
@@ -427,6 +443,22 @@ class Module extends AbstractModule
             ])
             ->add([
                 'name' => 'bulkexport_metadata_shapers',
+                'required' => false,
+            ])
+            ->add([
+                'name' => 'bulkexport_zip_files',
+                'required' => false,
+            ])
+            ->add([
+                'name' => 'bulkexport_zip_media_types',
+                'required' => false,
+            ])
+            ->add([
+                'name' => 'bulkexport_zip_limit',
+                'required' => false,
+            ])
+            ->add([
+                'name' => 'bulkexport_zip_files_naming',
                 'required' => false,
             ]);
     }

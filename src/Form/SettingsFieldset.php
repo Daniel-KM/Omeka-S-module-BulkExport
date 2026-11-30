@@ -59,6 +59,84 @@ class SettingsFieldset extends Fieldset
                     'id' => 'bulkexport_formatters',
                 ],
             ])
+            ->add([
+                'name' => 'bulkexport_zip_require_login',
+                'type' => Element\Checkbox::class,
+                'options' => [
+                    'element_group' => 'export',
+                    'label' => 'Zip: restrict to authenticated users', // @translate
+                ],
+                'attributes' => [
+                    'id' => 'bulkexport_zip_require_login',
+                ],
+            ])
+            ->add([
+                'name' => 'bulkexport_zip_files',
+                'type' => CommonElement\OptionalRadio::class,
+                'options' => [
+                    'element_group' => 'export',
+                    'label' => 'Zip: files to include', // @translate
+                    'value_options' => [
+                        'original' => 'Original', // @translate
+                        'large' => 'Large', // @translate
+                        'medium' => 'Medium', // @translate
+                        'square' => 'Square', // @translate
+                    ],
+                ],
+                'attributes' => [
+                    'id' => 'bulkexport_zip_files',
+                    'value' => 'original',
+                ],
+            ])
+            ->add([
+                'name' => 'bulkexport_zip_media_types',
+                'type' => OmekaElement\ArrayTextarea::class,
+                'options' => [
+                    'element_group' => 'export',
+                    'label' => 'Zip: media types or extensions of files to include', // @translate
+                    'info' => 'One media type ("image/jpeg"), group of media types ("image/*") or extension ("glb") by line. Empty means all files.', // @translate
+                    'as_key_value' => false,
+                ],
+                'attributes' => [
+                    'id' => 'bulkexport_zip_media_types',
+                    'rows' => '5',
+                    'placeholder' => <<<'TXT'
+                        image/*
+                        model/gltf-binary
+                        ply
+                        TXT,
+                ],
+            ])
+            ->add([
+                'name' => 'bulkexport_zip_limit',
+                'type' => Element\Number::class,
+                'options' => [
+                    'element_group' => 'export',
+                    'label' => 'Zip: maximum number of files', // @translate
+                    'info' => 'When the number is greater, the user is invited to refine the search. No limit if empty.', // @translate
+                ],
+                'attributes' => [
+                    'id' => 'bulkexport_zip_limit',
+                    'min' => 0,
+                ],
+            ])
+            ->add([
+                'name' => 'bulkexport_zip_files_naming',
+                'type' => CommonElement\OptionalRadio::class,
+                'options' => [
+                    'element_group' => 'export',
+                    'label' => 'Zip: names of the files', // @translate
+                    'value_options' => [
+                        'storage' => 'Storage name (original/xxx.jpg)', // @translate
+                        'item_folder' => 'Folder by item, then media id (original/{item id}/{media id}.jpg)', // @translate
+                        'item_prefix' => 'Item id and media id (original/{item id}_{media id}.jpg)', // @translate
+                    ],
+                ],
+                'attributes' => [
+                    'id' => 'bulkexport_zip_files_naming',
+                    'value' => 'item_folder',
+                ],
+            ])
 
             ->appendMetadataSelect('bulkexport_')
 
