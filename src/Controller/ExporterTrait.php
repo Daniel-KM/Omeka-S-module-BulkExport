@@ -4,6 +4,7 @@ namespace BulkExport\Controller;
 
 use Common\Mvc\Controller\Plugin\JSend;
 use Common\Stdlib\PsrMessage;
+use Laminas\Session\Container;
 use Laminas\View\Model\JsonModel;
 use Laminas\View\Model\ViewModel;
 
@@ -81,12 +82,20 @@ trait ExporterTrait
         // The zip is checked via ajax before the download.
         $isCheck = $isZip && $this->getRequest()->isXmlHttpRequest();
 
+        // The download may require the token of the check.
+        $requireToken = $isZip && $isSiteRequest && $settings->get('bulkexport_zip_require_dialog', false);
+        if ($requireToken && !$isCheck && !$this->isValidZipToken((string) $this->params()->fromQuery('bulkexport_token'))) {
+            return $this->outputError($this->translate(
+                'Enable javascript to download the files.' // @translate
+            ));
+        }
+
         try {
             $formatter = $exportFormatter
                 ->get($format)
                 ->format($resources, null, $options);
             return $isCheck
-                ? $this->zipSummary($formatter)
+                ? $this->zipSummary($formatter, $requireToken)
                 : $formatter->getResponse();
         } catch (\BulkExport\Exception\OutputException $e) {
             if ($isCheck) {
@@ -101,7 +110,7 @@ trait ExporterTrait
         }
     }
 
-    protected function zipSummary(\BulkExport\Formatter\Zip $formatter): JsonModel
+    protected function zipSummary(\BulkExport\Formatter\Zip $formatter, bool $withToken = false): JsonModel
     {
         $summary = $formatter->getSummary();
         if (!$summary) {
@@ -109,11 +118,37 @@ trait ExporterTrait
                 'Unable to prepare the zip.' // @translate
             ));
         }
+        if ($withToken) {
+            $url = $this->getRequest()->getUriString();
+            $summary['url'] = $url . (strpos($url, '?') === false ? '?' : '&')
+                . 'bulkexport_token=' . $this->createZipToken();
+        }
         $message = new PsrMessage(
             '{count} files ({size}) will be downloaded.', // @translate
             ['count' => $summary['count'], 'size' => $this->formatSize($summary['size'])]
         );
         return $this->jSend(JSend::SUCCESS, $summary, $message);
+    }
+
+    /**
+     * Create a token valid one hour in the session.
+     */
+    protected function createZipToken(): string
+    {
+        $token = bin2hex(random_bytes(16));
+        $container = new Container('BulkExport');
+        $tokens = array_filter($container->zipTokens ?? [], fn ($expire) => $expire > time());
+        $tokens[$token] = time() + 3600;
+        $container->zipTokens = $tokens;
+        return $token;
+    }
+
+    protected function isValidZipToken(string $token): bool
+    {
+        $tokens = (new Container('BulkExport'))->zipTokens ?? [];
+        return strlen($token) === 32
+            && isset($tokens[$token])
+            && $tokens[$token] > time();
     }
 
     protected function formatSize(int $bytes): string
@@ -243,6 +278,7 @@ trait ExporterTrait
                 );
             } else {
                 $resources = $params->fromQuery();
+                unset($resources['bulkexport_token']);
                 // Avoid issue when the query contains a page without per_page,
                 // for example when copying the url query.
                 if (empty($resources['page'])) {

@@ -71,6 +71,18 @@ class SettingsFieldset extends Fieldset
                 ],
             ])
             ->add([
+                'name' => 'bulkexport_zip_require_dialog',
+                'type' => Element\Checkbox::class,
+                'options' => [
+                    'element_group' => 'export',
+                    'label' => 'Zip: require the confirmation dialog to download', // @translate
+                    'info' => 'The files cannot be downloaded without javascript, so by most of the bots and the crawlers of artificial intelligence.', // @translate
+                ],
+                'attributes' => [
+                    'id' => 'bulkexport_zip_require_dialog',
+                ],
+            ])
+            ->add([
                 'name' => 'bulkexport_zip_files',
                 'type' => CommonElement\OptionalRadio::class,
                 'options' => [

@@ -225,4 +225,29 @@ class ZipFormatterTest extends AbstractHttpControllerTestCase
         $this->assertSame('fail', $json['status']);
         $this->assertStringContainsString('more than 1 files', $json['data']['message']);
     }
+
+    /**
+     * @group integration
+     */
+    public function testSiteRequireDialog(): void
+    {
+        [$itemId] = $this->createItemWithFiles();
+        $slug = $this->createSite(['bulkexport_zip_require_dialog' => true]);
+
+        $this->dispatch("/s/$slug/item.zip?id=$itemId");
+        $this->assertResponseStatusCode(400);
+        $this->assertQueryContentRegex('.bulk-export-output .error', '~javascript~');
+
+        $this->reset();
+        $this->loginAdmin();
+        $this->dispatch("/s/$slug/item.zip?id=$itemId&bulkexport_token=" . str_repeat('0', 32));
+        $this->assertResponseStatusCode(400);
+
+        $this->reset();
+        $this->loginAdmin();
+        $this->dispatch("/s/$slug/item.zip?id=$itemId", 'GET', [], true);
+        $json = json_decode($this->getResponse()->getBody(), true);
+        $this->assertSame('success', $json['status']);
+        $this->assertMatchesRegularExpression('~[?&]bulkexport_token=[0-9a-f]{32}$~', $json['data']['url']);
+    }
 }
