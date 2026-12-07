@@ -3,6 +3,7 @@
 namespace BulkExport\Controller;
 
 use Common\Stdlib\PsrMessage;
+use Laminas\View\Model\ViewModel;
 
 trait ExporterTrait
 {
@@ -81,9 +82,22 @@ trait ExporterTrait
                 ->format($resources, null, $options)
                 ->getResponse();
         } catch (\BulkExport\Exception\OutputException $e) {
+            // Public themes don't display the flash messages.
+            if ($isSiteRequest) {
+                return $this->outputError($e->getMessage());
+            }
             $this->messenger()->addError($e->getMessage());
             return $this->redirect()->toUrl($this->refererOrHomeUrl());
         }
+    }
+
+    protected function outputError(string $message): ViewModel
+    {
+        $this->getResponse()->setStatusCode(400);
+        return (new ViewModel([
+            'message' => $message,
+            'backUrl' => $this->refererOrHomeUrl(),
+        ]))->setTemplate('common/bulk-export-output-error');
     }
 
     protected function refererOrHomeUrl(): string

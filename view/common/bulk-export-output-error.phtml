@@ -1,0 +1,23 @@
+<?php
+/**
+ * @var \Laminas\View\Renderer\PhpRenderer $this
+ * @var string $message
+ * @var string $backUrl
+ */
+
+$plugins = $this->getHelperPluginManager();
+$translate = $plugins->get('translate');
+$escape = $plugins->get('escapeHtml');
+$escapeAttr = $plugins->get('escapeHtmlAttr');
+
+$this->htmlElement('body')->appendAttribute('class', 'bulk-export-output-error');
+$this->headTitle($translate('Download'));
+?>
+
+<div class="bulk-export-output">
+    <h2><?= $escape($translate('Download')) ?></h2>
+    <ul class="messages">
+        <li class="error"><?= $escape($message) ?></li>
+    </ul>
+    <p><a class="bulk-export-back" href="<?= $escapeAttr($backUrl) ?>"><?= $escape($translate('Back')) ?></a></p>
+</div>

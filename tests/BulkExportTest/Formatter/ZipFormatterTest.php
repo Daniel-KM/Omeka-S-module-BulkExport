@@ -19,6 +19,11 @@ class ZipFormatterTest extends AbstractHttpControllerTestCase
      */
     protected $tempFiles = [];
 
+    /**
+     * @var int|null
+     */
+    protected $siteId;
+
     public function setUp(): void
     {
         parent::setUp();
@@ -32,6 +37,9 @@ class ZipFormatterTest extends AbstractHttpControllerTestCase
     {
         foreach ($this->tempFiles as $file) {
             @unlink($file);
+        }
+        if ($this->siteId) {
+            $this->getServiceLocator()->get('Omeka\ApiManager')->delete('sites', $this->siteId);
         }
         $this->cleanupResources();
         parent::tearDown();
@@ -157,5 +165,37 @@ class ZipFormatterTest extends AbstractHttpControllerTestCase
         file_put_contents($this->tempFiles[0], str_repeat('x', 1048577));
         $this->expectException(OutputException::class);
         $this->zipEntries($itemId, ['zip_max_size' => 1]);
+    }
+
+    /**
+     * Create a public site with some zip settings.
+     */
+    protected function createSite(array $settings): string
+    {
+        $site = $this->getServiceLocator()->get('Omeka\ApiManager')->create('sites', [
+            'o:title' => 'Zip',
+            'o:slug' => 'zip-test',
+            'o:theme' => 'default',
+            'o:is_public' => true,
+        ])->getContent();
+        $this->siteId = $site->id();
+        $siteSettings = $this->getServiceLocator()->get('Omeka\Settings\Site');
+        $siteSettings->setTargetId($this->siteId);
+        foreach ($settings as $name => $value) {
+            $siteSettings->set($name, $value);
+        }
+        return $site->slug();
+    }
+
+    /**
+     * @group integration
+     */
+    public function testSiteErrorPage(): void
+    {
+        [$itemId] = $this->createItemWithFiles();
+        $slug = $this->createSite(['bulkexport_zip_limit' => 1]);
+        $this->dispatch("/s/$slug/item.zip?id=$itemId");
+        $this->assertResponseStatusCode(400);
+        $this->assertQueryContentRegex('.bulk-export-output .error', '~more than 1 files~');
     }
 }
