@@ -2,7 +2,9 @@
 
 namespace BulkExport\Controller;
 
+use Common\Mvc\Controller\Plugin\JSend;
 use Common\Stdlib\PsrMessage;
+use Laminas\View\Model\JsonModel;
 use Laminas\View\Model\ViewModel;
 
 trait ExporterTrait
@@ -76,12 +78,20 @@ trait ExporterTrait
             $options['zip_files_naming'] = $settings->get('bulkexport_zip_files_naming', 'item_folder');
         }
 
+        // The zip is checked via ajax before the download.
+        $isCheck = $isZip && $this->getRequest()->isXmlHttpRequest();
+
         try {
-            return $exportFormatter
+            $formatter = $exportFormatter
                 ->get($format)
-                ->format($resources, null, $options)
-                ->getResponse();
+                ->format($resources, null, $options);
+            return $isCheck
+                ? $this->zipSummary($formatter)
+                : $formatter->getResponse();
         } catch (\BulkExport\Exception\OutputException $e) {
+            if ($isCheck) {
+                return $this->jSend(JSend::FAIL, null, $e->getMessage());
+            }
             // Public themes don't display the flash messages.
             if ($isSiteRequest) {
                 return $this->outputError($e->getMessage());
@@ -89,6 +99,28 @@ trait ExporterTrait
             $this->messenger()->addError($e->getMessage());
             return $this->redirect()->toUrl($this->refererOrHomeUrl());
         }
+    }
+
+    protected function zipSummary(\BulkExport\Formatter\Zip $formatter): JsonModel
+    {
+        $summary = $formatter->getSummary();
+        if (!$summary) {
+            return $this->jSend(JSend::ERROR, null, $this->translate(
+                'Unable to prepare the zip.' // @translate
+            ));
+        }
+        $message = new PsrMessage(
+            '{count} files ({size}) will be downloaded.', // @translate
+            ['count' => $summary['count'], 'size' => $this->formatSize($summary['size'])]
+        );
+        return $this->jSend(JSend::SUCCESS, $summary, $message);
+    }
+
+    protected function formatSize(int $bytes): string
+    {
+        $units = ['B', 'KB', 'MB', 'GB', 'TB'];
+        $power = $bytes > 0 ? min((int) floor(log($bytes, 1024)), count($units) - 1) : 0;
+        return round($bytes / (1024 ** $power), 1) . ' ' . $units[$power];
     }
 
     protected function outputError(string $message): ViewModel

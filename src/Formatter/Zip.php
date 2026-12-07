@@ -122,6 +122,23 @@ class Zip extends AbstractFormatter
         return $response;
     }
 
+    /**
+     * Get the number and the total size of the files, without the zip.
+     *
+     * @return array|null Array with keys "count" and "size" (bytes).
+     * @throws OutputException When a limit is reached.
+     */
+    public function getSummary(): ?array
+    {
+        if ($this->hasError || $this->process()->hasError) {
+            return null;
+        }
+        return [
+            'count' => count($this->files),
+            'size' => array_sum(array_column($this->files, 'size')),
+        ];
+    }
+
     protected function reset(): self
     {
         $this->files = null;
@@ -203,7 +220,7 @@ class Zip extends AbstractFormatter
      * List the readable files of the allowed media of the resources.
      *
      * @return array[] Files with keys "file" (relative path), "item_id",
-     *   "media_id" and "media_type".
+     *   "media_id", "media_type" and "size".
      * @throws OutputException When there are more files or a bigger size than
      *   the limits.
      */
@@ -278,6 +295,7 @@ class Zip extends AbstractFormatter
                 'item_id' => (int) $row['item_id'],
                 'media_id' => $mediaId,
                 'media_type' => $isOriginal ? strtolower((string) $row['media_type']) : 'image/jpeg',
+                'size' => (int) filesize($filepath),
             ];
             if ($limit && count($files) > $limit) {
                 throw new OutputException($this->translate(
@@ -285,7 +303,7 @@ class Zip extends AbstractFormatter
                     ['limit' => $limit]
                 ));
             }
-            $totalSize += (int) filesize($filepath);
+            $totalSize += end($files)['size'];
             if ($maxSize && $totalSize > $maxSize * 1048576) {
                 throw new OutputException($this->translate(
                     'The files to download are bigger than {size} MB. Refine the search to reduce the number of resources.', // @translate

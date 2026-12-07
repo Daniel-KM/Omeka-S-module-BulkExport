@@ -241,6 +241,16 @@ class BulkExport extends AbstractHelper
                     : sprintf($translate('Download as %s'), $name)); // @translate
         }
 
+        // Loaded here, so the themes that override the template use it too.
+        if (isset($options['exporters']['zip'])) {
+            $assetUrl = $plugins->get('assetUrl');
+            $view->headLink()
+                ->appendStylesheet($assetUrl($isAdmin ? 'css/common-dialog-admin.css' : 'css/common-dialog.css', 'Common'));
+            $view->headScript()
+                ->appendFile($assetUrl('js/common-dialog.js', 'Common'), 'text/javascript', ['defer' => 'defer'])
+                ->appendFile($assetUrl('js/bulk-export-zip.js', 'BulkExport'), 'text/javascript', ['defer' => 'defer']);
+        }
+
         $template = $options['template'];
         unset($options['template']);
         return $template !== self::PARTIAL_NAME && $view->resolver($template)

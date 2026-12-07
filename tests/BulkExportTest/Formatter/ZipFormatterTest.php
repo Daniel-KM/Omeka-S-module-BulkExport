@@ -198,4 +198,31 @@ class ZipFormatterTest extends AbstractHttpControllerTestCase
         $this->assertResponseStatusCode(400);
         $this->assertQueryContentRegex('.bulk-export-output .error', '~more than 1 files~');
     }
+
+    /**
+     * @group integration
+     */
+    public function testSiteCheck(): void
+    {
+        [$itemId] = $this->createItemWithFiles();
+        $slug = $this->createSite(['bulkexport_zip_limit' => 2]);
+        $this->dispatch("/s/$slug/item.zip?id=$itemId", 'GET', [], true);
+        $json = json_decode($this->getResponse()->getBody(), true);
+        $this->assertSame('success', $json['status']);
+        $this->assertSame(2, $json['data']['count']);
+        $this->assertSame(array_sum(array_map('filesize', $this->tempFiles)), $json['data']['size']);
+    }
+
+    /**
+     * @group integration
+     */
+    public function testSiteCheckFail(): void
+    {
+        [$itemId] = $this->createItemWithFiles();
+        $slug = $this->createSite(['bulkexport_zip_limit' => 1]);
+        $this->dispatch("/s/$slug/item.zip?id=$itemId", 'GET', [], true);
+        $json = json_decode($this->getResponse()->getBody(), true);
+        $this->assertSame('fail', $json['status']);
+        $this->assertStringContainsString('more than 1 files', $json['data']['message']);
+    }
 }
